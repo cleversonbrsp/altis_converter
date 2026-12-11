@@ -1,0 +1,10 @@
+Package: altis-converter
+Version: __APP_VERSION__
+Section: video
+Priority: optional
+Architecture: amd64
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37, gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0, gir1.2-gtk-3.0, xdg-utils
+Maintainer: Cleverson Rodrigues <68443857+cleversonbrsp@users.noreply.github.com>
+Description: Conversor de vídeo com interface gráfica
+ Converte vídeos entre MP4, MKV, MOV, AVI, WebM e MP3, com um perfil pronto para a
+ central multimídia original do Corolla 2016. ffmpeg embutido.

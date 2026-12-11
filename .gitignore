@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+packaging/Output/
+*.part
+*.mp4
+*.mkv
+*.avi
+*.mp3
+CLAUDE.md
+CLAUDE.local.md
+.claude/

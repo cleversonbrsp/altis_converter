@@ -1,0 +1,109 @@
+# Testa, empacota (Windows .exe e Linux .deb) e publica uma única Release com os dois.
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths: ["altis/**", "packaging/**", "assets/**", "tests/**", "requirements.txt", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FFMPEG_BASE: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências de sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config \
+            gobject-introspection libgtk-3-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb
+      - name: ffmpeg
+        run: |
+          mkdir -p build/bin build/ff
+          curl -fsSL "$FFMPEG_BASE/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz" | tar -xJ -C build/ff
+          find build/ff -type f \( -name ffmpeg -o -name ffprobe \) -exec cp {} build/bin/ \;
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Testes
+        run: PATH="$PWD/build/bin:$PATH" python -m unittest discover -s tests -v
+      - run: pyinstaller packaging/altis-converter.spec --noconfirm
+      - name: Smoke test
+        run: |
+          xvfb-run -a dist/altis-converter/altis-converter &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:5057/health -o health.json && break
+            sleep 1
+          done
+          jq -e '.ok and .bundled_tools' health.json
+      - run: packaging/build-deb.sh "$(date -u +%Y.%m.%d).${GITHUB_RUN_NUMBER}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: packaging/Output/*.deb
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ffmpeg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build\bin | Out-Null
+          Invoke-WebRequest -Uri "$env:FFMPEG_BASE/ffmpeg-n8.1-latest-win64-gpl-8.1.zip" -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath build\ff
+          Get-ChildItem build\ff -Recurse -Include ffmpeg.exe,ffprobe.exe | Copy-Item -Destination build\bin
+          "$PWD\build\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Testes
+        run: python -m unittest discover -s tests -v
+      - run: pyinstaller packaging\altis-converter.spec --noconfirm
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $proc = Start-Process dist\altis-converter\altis-converter.exe -PassThru
+          try {
+            Start-Sleep -Seconds 8
+            $health = (Invoke-WebRequest http://127.0.0.1:5057/health -UseBasicParsing).Content | ConvertFrom-Json
+            if (-not ($health.ok -and $health.bundled_tools)) { throw "ffmpeg embutido não encontrado" }
+          } finally { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+      - name: Instalador
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $version = "$(Get-Date -AsUTC -Format 'yyyy.MM.dd').$env:GITHUB_RUN_NUMBER"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss /DAPP_VERSION=$version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: packaging/Output/*.exe
+
+  release:
+    needs: [linux, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$(date -u +%Y.%m.%d).${GITHUB_RUN_NUMBER}" out/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Altis Converter $(date -u +%Y.%m.%d)" \
+            --notes "Windows: baixe o .exe. Linux (Debian/Ubuntu): sudo apt install ./altis-converter_*.deb. O ffmpeg embutido é GPL (builds BtbN/FFmpeg-Builds)."

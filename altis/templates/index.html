@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="token" content="{{ token }}">
+  <title>Altis Converter</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="{{ url_for('static', filename='icon.svg') }}" alt="">
+      <div>
+        <h1>Altis <span>Converter</span></h1>
+        <p>Seus vídeos no formato que o som do carro entende</p>
+      </div>
+    </div>
+    <button id="theme" class="ghost" title="Alternar tema claro/escuro">◐ Tema</button>
+  </header>
+
+  <main>
+    <section class="queue card">
+      <div class="toolbar">
+        <button id="addFiles" class="secondary">＋ Arquivos</button>
+        <button id="addFolder" class="secondary">＋ Pasta</button>
+        <span id="count"></span>
+        <button id="clear" class="ghost">Limpar lista</button>
+      </div>
+      <div id="empty">
+        <div class="drop-icon">⇪</div>
+        <strong>Arraste vídeos ou pastas aqui</strong>
+        <p>MP4, MKV, AVI, DivX, MOV, WMV, FLV, WebM, MPG, VOB, TS, 3GP, RMVB…</p>
+      </div>
+      <ul id="list"></ul>
+    </section>
+
+    <aside class="card">
+      <h2>Converter para</h2>
+      <div class="presets">
+        {% for p in presets %}
+        <label class="preset {{ 'featured' if p.id == 'corolla' }}">
+          <input type="radio" name="preset" value="{{ p.id }}" {{ 'checked' if p.id == 'corolla' }}>
+          <strong>{{ p.label }}</strong>
+          <small>{{ p.detail }}</small>
+        </label>
+        {% endfor %}
+      </div>
+
+      <h2>Salvar em</h2>
+      <div class="dest">
+        <input id="dest" type="text" value="{{ default_dest }}" spellcheck="false">
+        <button id="pickDest" class="secondary" title="Escolher pasta">…</button>
+      </div>
+
+      <label class="check"><input id="safeNames" type="checkbox">
+        <span>Nomes simples<small>minúsculas, com _, sem acentos, números ou hífen</small></span></label>
+      <label class="check"><input id="skip" type="checkbox" checked>
+        <span>Pular o que já existe<small>retoma de onde parou</small></span></label>
+      <label class="row">Conversões ao mesmo tempo
+        <input id="workers" type="number" min="1" max="8" value="{{ default_workers }}"></label>
+    </aside>
+  </main>
+
+  <footer class="card">
+    <div class="total">
+      <div class="bar"><i id="totalBar"></i></div>
+      <span id="status">Adicione vídeos para começar.</span>
+    </div>
+    <button id="open" class="secondary">Abrir pasta</button>
+    <button id="start" class="primary" disabled>Converter</button>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

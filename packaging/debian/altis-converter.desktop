@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Altis Converter
+GenericName=Conversor de vídeo
+Comment=Converte vídeos para o som do carro e outros formatos
+Exec=/opt/altis-converter/altis-converter
+Terminal=false
+Categories=AudioVideo;Video;
+Icon=altis-converter
